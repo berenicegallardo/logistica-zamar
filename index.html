@@ -206,6 +206,11 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 .t-coral{background:#fde4df}.t-coral .ic{background:#e8503e}
 .t-cyan{background:#d6f2f8}.t-cyan .ic{background:#1b93b0}
 .t-slate{background:#e6e7ef}.t-slate .ic{background:#5a5f78}
+.t-mint{background:#d9f3ea}.t-mint .ic{background:#2f9e7e}
+.glos{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(60,50,120,.08)}
+.glos .gh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:4px}
+.glos .gh b{font-size:1rem}
+.glos p{margin:0;color:var(--fg);line-height:1.5}
 
 /* Barra inferior */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -8px 26px rgba(60,50,120,.14);
@@ -322,6 +327,15 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
       </div>
       <div id="esq-list"></div>
     </section>
+
+    <section data-view="glosario" hidden>
+      <div class="tools">
+        <input class="search" id="glos-q" type="search" placeholder="Buscar una palabra" aria-label="Buscar en el glosario" autocomplete="off">
+        <div class="chips" id="glos-chips"></div>
+      </div>
+      <p class="muted" id="glos-count" style="margin:0 0 12px"></p>
+      <div id="glos-list"></div>
+    </section>
   </main>
   <p id="banner" class="banner" role="status" hidden></p>
   <div style="text-align:center;margin:0 16px 24px"><button class="btn" id="installBtn" hidden>Instalar la app en este teléfono</button></div>
@@ -401,13 +415,13 @@ function esPersonal(i){ return i.propietario === 'De un integrante'; }
 var CAT_ING = ['Aportación del grupo', 'Donativo', 'Evento', 'Venta', 'Otro'];
 var CAT_EGR = ['Equipo', 'Reparaciones', 'Transporte', 'Alimentos', 'Material e impresión', 'Renta de sonido', 'Otro'];
 var CAT_TUT = ['Mezcladora', 'Bocinas', 'Micrófonos', 'Instrumentos', 'Montaje', 'Otro'];
-var TABS = ['inicio', 'inventario', 'cuentas', 'deseos', 'equipo', 'esquemas'];
+var TABS = ['inicio', 'inventario', 'cuentas', 'deseos', 'equipo', 'esquemas', 'glosario'];
 
 var S = {
   db: null, inv: [], fin: [], tut: [], esq: [], apo: [], des: [],
   loaded: { inv: false, fin: false, tut: false, esq: false, apo: false, des: false },
   month: curMonth(),
-  q: { inv: '', tut: '' }, cat: { inv: 'Todas', tut: 'Todas' },
+  q: { inv: '', tut: '', glos: '' }, cat: { inv: 'Todas', tut: 'Todas', glos: 'Todas' },
   canWrite: true, canFin: true
 };
 
@@ -964,12 +978,13 @@ function editDes(item){
 }
 
 /* ---------- inicio, hojas inferiores y barra ---------- */
-var TITLES = {"inventario": ["Inventario", "Lo que tiene el ministerio: sonido, instrumentos, cables y accesorios, con su estado y dónde está."], "cuentas": ["Cuentas", "Ingresos, egresos y pagos pendientes, mes por mes."], "deseos": ["Lista de deseos", "Lo que queremos comprar para el ministerio, con su precio y lo que ya se compró."], "equipo": ["Equipo y tutoriales", "Cómo conectar, encender y cuidar cada aparato, en pasos cortos para quien lo use por primera vez."], "esquemas": ["Esquemas de conexión", "Listas de canales y orden de conexión para armar el sonido en vivo. Se completan poco a poco, evento por evento."], "inicio": ["Logística Zamar", "Todo lo que el ministerio necesita para servir en un solo lugar: inventario, cuentas, lista de deseos, tutoriales de equipo y esquemas de conexión."]};
+var TITLES = {"inventario": ["Inventario", "Lo que tiene el ministerio: sonido, instrumentos, cables y accesorios, con su estado y dónde está."], "cuentas": ["Cuentas", "Ingresos, egresos y pagos pendientes, mes por mes."], "deseos": ["Lista de deseos", "Lo que queremos comprar para el ministerio, con su precio y lo que ya se compró."], "equipo": ["Equipo y tutoriales", "Cómo conectar, encender y cuidar cada aparato, en pasos cortos para quien lo use por primera vez."], "glosario": ["Glosario", "Palabras de sonido explicadas con sencillez, para entender qué es cada cosa y cómo se llama."], "esquemas": ["Esquemas de conexión", "Listas de canales y orden de conexión para armar el sonido en vivo. Se completan poco a poco, evento por evento."], "inicio": ["Logística Zamar", "Todo lo que el ministerio necesita para servir en un solo lugar: inventario, cuentas, lista de deseos, tutoriales de equipo y esquemas de conexión."]};
 var ICON = {
   inventario: ['M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z', 'M3 7.5 12 12l9-4.5M12 12v9'],
   cuentas: ['M5.5 6h13A2.5 2.5 0 0 1 21 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-8A2.5 2.5 0 0 1 5.5 6z', 'M3 10.5h18M16.5 15h.01'],
   deseos: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
   equipo: ['M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M6 11a6 6 0 0 0 12 0M12 17v4'],
+  glosario: ['M5 4.5h11a3 3 0 0 1 3 3V19.5H8a3 3 0 0 1-3-3z', 'M5 16.5a3 3 0 0 1 3-3h11', 'M9.5 8h6'],
   esquemas: ['M3.5 5h6v5h-6z', 'M14.5 14h6v5h-6z', 'M9.5 7.5H12a2.5 2.5 0 0 1 2.5 2.5v4'],
   mas: ['M12 5v14M5 12h14']
 };
@@ -1008,7 +1023,8 @@ function moreMenu(){
   openSheet('Más secciones', [
     { label: 'Lista de deseos', sub: 'Lo que queremos comprar', icon: ICON.deseos, color: '#e8503e', run: function(){ go('deseos'); } },
     { label: 'Equipo y tutoriales', sub: 'Cómo usar cada aparato', icon: ICON.equipo, color: '#1b93b0', run: function(){ go('equipo'); } },
-    { label: 'Esquemas de conexión', sub: 'Canales, encendido y apagado', icon: ICON.esquemas, color: '#5a5f78', run: function(){ go('esquemas'); } }
+    { label: 'Esquemas de conexión', sub: 'Canales, encendido y apagado', icon: ICON.esquemas, color: '#5a5f78', run: function(){ go('esquemas'); } },
+    { label: 'Glosario', sub: 'Qué significa cada palabra de sonido', icon: ICON.glosario, color: '#2f9e7e', run: function(){ go('glosario'); } }
   ]);
 }
 function localToday(){ return todayStr(); }
@@ -1035,7 +1051,8 @@ function renderHome(){
     { tab: 'cuentas', cls: 't-blue', title: 'Cuentas', sub: 'Ingresos y egresos por mes' },
     { tab: 'deseos', cls: 't-coral', title: 'Lista de deseos', sub: S.loaded.des ? pend.length + ' por comprar' : 'Lo que queremos comprar' },
     { tab: 'equipo', cls: 't-cyan', title: 'Equipo y tutoriales', sub: S.loaded.tut ? S.tut.length + (S.tut.length === 1 ? ' tutorial' : ' tutoriales') : 'Cómo usar cada aparato' },
-    { tab: 'esquemas', cls: 't-slate', title: 'Esquemas', sub: S.loaded.esq ? S.esq.length + (S.esq.length === 1 ? ' esquema' : ' esquemas') : 'Conexión y encendido' }
+    { tab: 'esquemas', cls: 't-slate', title: 'Esquemas', sub: S.loaded.esq ? S.esq.length + (S.esq.length === 1 ? ' esquema' : ' esquemas') : 'Conexión y encendido' },
+    { tab: 'glosario', cls: 't-mint', title: 'Glosario', sub: GLOS.length + ' palabras' }
   ];
   host.append(h('div', { class: 'tiles' }, tiles.map(function(t){
     return h('button', { type: 'button', class: 'tile ' + t.cls, onclick: function(){ go(t.tab); } },
@@ -1258,9 +1275,88 @@ function pdfCuentas(){
   return savePdf(P.finish(), 'Cuentas-Zamar-' + m + '.pdf');
 }
 
+/* ---------- glosario ---------- */
+var CAT_GLOS = ['Lo básico', 'Cables y entradas', 'Mezcladora', 'Bocinas y monitoreo', 'Micrófonos'];
+var GLOS = [
+  ['Señal', 'Lo que viaja por los cables: el sonido convertido en una corriente eléctrica muy pequeña. Sale del micrófono o del instrumento, pasa por la mezcladora y llega a las bocinas.', 0],
+  ['Canal', 'Un carril de la mezcladora para una sola fuente de sonido (una voz, una guitarra, el teclado). Cada canal tiene sus propias perillas y su fader.', 2],
+  ['Mezcla (mix)', 'El resultado de juntar todos los canales con el volumen que le toca a cada uno. Una buena mezcla deja oír cada voz e instrumento sin que uno tape a otro.', 0],
+  ['Volumen', 'Qué tan fuerte se oye algo. En la mezcladora hay varios: el de cada canal, el general y el de los audífonos. No es lo mismo que la ganancia.', 0],
+  ['Decibel (dB)', 'Unidad para medir qué tan fuerte es un sonido o una señal. Subir 3 dB se nota apenas; subir 10 dB se oye como el doble de fuerte. Por eso conviene mover los controles poco a poco.', 0],
+  ['Frecuencia', 'Qué tan grave o aguda es una nota o un sonido. Se mide en hertz (Hz). Entre más alto el número, más agudo.', 0],
+  ['Hertz (Hz)', 'Unidad de la frecuencia. Los graves van de unos 20 a 250 Hz (bajo, bombo), los medios hasta unos 4,000 Hz (casi toda la voz) y los agudos son lo que está arriba.', 0],
+  ['Graves, medios y agudos', 'Las tres zonas del sonido. Graves: lo profundo (bajo, bombo). Medios: donde vive el cuerpo de las voces y las guitarras. Agudos: el brillo y la claridad.', 0],
+  ['Retroalimentación (feedback, chillido)', 'El pitido fuerte que se oye cuando el sonido de la bocina vuelve a entrar al micrófono y se amplifica una y otra vez. Se corta bajando el fader de ese micrófono y alejándolo de la bocina.', 0],
+  ['Saturación o distorsión', 'Cuando una señal llega demasiado fuerte y el sonido se oye sucio, áspero o cortado. En la mezcladora la avisa la luz roja PK. Se corrige bajando la ganancia.', 0],
+  ['Ruido y zumbido', 'Sonidos que no deberían estar: un soplido constante, un zumbido grave o chasquidos. Suelen venir de un cable dañado, una mala conexión o una entrada sin usar con el volumen alto.', 0],
+  ['Prueba de sonido (soundcheck)', 'Revisión que se hace antes del evento: cada persona toca o canta a su volumen normal mientras se ajusta su canal y se confirma que todo suena y se oye bien.', 0],
+  ['Mono y estéreo', 'Mono es una sola señal (un micrófono). Estéreo son dos señales, izquierda y derecha, que juntas dan sensación de espacio (un teclado, un reproductor de música).', 0],
+  ['L y R', 'Izquierda (Left) y derecha (Right). Los dos lados de una señal estéreo o las dos salidas principales de la mezcladora.', 0],
+  ['Entrada y salida', 'Entrada (input): por donde el sonido entra a un aparato. Salida (output): por donde sale hacia el siguiente. La señal siempre va de una salida a una entrada.', 1],
+  ['XLR', 'Cable con conector redondo de tres patitas. Es el de los micrófonos profesionales y de muchas conexiones entre aparatos. Tiene un seguro que se oprime para sacarlo.', 1],
+  ['Plug (jack 6.3 mm)', 'Conector delgado y largo, de media pulgada, como el de las guitarras. Puede ser de una sola señal (guitarra, teclado) o estéreo (audífonos).', 1],
+  ['Mini jack (3.5 mm)', 'El conector pequeño de los audífonos de celular. Con un adaptador se convierte en plug de 6.3 mm.', 1],
+  ['Adaptador', 'Pieza pequeña que convierte un tipo de conector en otro, por ejemplo de mini jack a plug. Cada adaptador es un punto donde se puede aflojar o fallar, así que revisa que quede firme.', 1],
+  ['Entrada MIC', 'Entrada de la mezcladora para micrófonos (conector XLR). Está hecha para señales muy pequeñas y las amplifica más que la entrada LINE.', 1],
+  ['Entrada LINE', 'Entrada para equipos que ya mandan una señal más fuerte: teclado, reproductor, pedalera. Se conecta con plug.', 1],
+  ['Cable balanceado y no balanceado', 'El balanceado (XLR, o plug con tres partes) casi no recoge ruido aunque sea largo. El no balanceado (plug de guitarra) recoge más ruido, por eso se usa corto.', 1],
+  ['Phantom (48V)', 'Corriente especial que la mezcladora manda por el cable XLR para encender micrófonos de condensador. Con micrófonos dinámicos y otros equipos debe estar apagado.', 1],
+  ['Caja directa (DI)', 'Cajita que convierte la señal de un instrumento (guitarra, bajo, teclado) en una señal de micrófono por XLR. Permite cables largos y sin ruido hacia la mezcladora.', 1],
+  ['Cable de corriente y regleta', 'Los que dan electricidad a los aparatos. Usa regletas con protección, no los conectes ni desconectes con el equipo encendido y no los dejes donde la gente pise.', 1],
+  ['Mezcladora (consola)', 'El aparato donde llegan todos los micrófonos e instrumentos. Ajusta cada uno, los junta en una mezcla y manda el resultado a las bocinas.', 2],
+  ['Fader', 'Barra deslizable que sube y baja el volumen de un canal (o de la mezcla general). Arriba es más volumen, abajo es menos.', 2],
+  ['Ganancia (GAIN)', 'Perilla que decide cuánta fuerza se le da a la señal al entrar al canal. Se ajusta una vez, con la persona tocando a su volumen normal, y después el volumen se maneja con el fader.', 2],
+  ['Ecualizador (EQ)', 'Perillas que suben o bajan graves (LOW), medios (MID) y agudos (HI) de un canal. Úsalas poco: muchas veces es mejor mover el micrófono que subirle al EQ.', 2],
+  ['PAN', 'Perilla que reparte un canal entre la izquierda y la derecha. En el centro suena parejo por los dos lados.', 2],
+  ['PFL', 'Botón que permite escuchar y medir un solo canal, antes de su fader, sin cambiar lo que sale a las bocinas. Sirve para ajustar la ganancia.', 2],
+  ['Medidor de nivel', 'Fila de luces que muestra qué tan fuerte va la señal. Verde es normal, cerca de 0 es lo ideal y rojo es demasiado fuerte.', 2],
+  ['PK (peak)', 'Luz roja del canal que se enciende cuando la señal es tan fuerte que se va a saturar. Si prende, baja la ganancia.', 2],
+  ['MAIN, MASTER o salida principal', 'Los faders y las salidas generales de la mezcladora (L y R). Todo lo que se mezcla sale por aquí hacia las bocinas principales.', 2],
+  ['AUX o MIX (salida auxiliar)', 'Salida extra de la mezcladora que manda una mezcla aparte, distinta o igual a la principal. En Zamar se usa para los monitores y los audífonos de los músicos.', 2],
+  ['Mute (silenciar)', 'Apagar un canal sin mover su fader, con el botón ON o MUTE. Úsalo cuando alguien deja de tocar o cantar, para evitar ruidos.', 2],
+  ['Efectos (FX)', 'Efectos de sonido como eco o reverb que se le agregan a una voz o instrumento. Empieza con muy poco: demasiado efecto vuelve la mezcla confusa.', 2],
+  ['Reverb', 'Efecto que imita el eco natural de un salón o de una iglesia. Hace que la voz suene más llena y menos seca.', 2],
+  ['Ruta de la señal (cadena)', 'El camino completo: fuente (micrófono o instrumento), cable, entrada de la mezcladora, procesos del canal, salida principal, amplificador y bocina. Si algo falla, se revisa en ese orden.', 2],
+  ['Bocina', 'Aparato que convierte la señal eléctrica otra vez en sonido que se oye en el lugar. También se le llama altavoz o caja.', 3],
+  ['Bocina activa y pasiva', 'La activa trae su propio amplificador y solo necesita corriente y señal. La pasiva necesita un amplificador aparte que la mueva.', 3],
+  ['Amplificador', 'Aparato que le da fuerza a la señal para que la bocina pueda moverse y sonar fuerte. En las bocinas activas ya viene adentro.', 3],
+  ['Subwoofer (sub)', 'Bocina especial solo para los sonidos más graves, como el bombo y el bajo. Se pone en el piso y le da cuerpo y profundidad al sonido.', 3],
+  ['Monitor', 'Bocina o audífono que oye el músico en el escenario para escucharse a sí mismo. Es independiente del sonido que oye el público.', 3],
+  ['Retorno', 'Otro nombre para el monitor: el sonido que se regresa a quienes tocan para que se escuchen y se escuchen entre sí.', 3],
+  ['Monitoreo in-ear', 'Audífonos que usan los músicos como monitor en lugar de bocinas en el piso. Se oyen con claridad, con menos ruido en el escenario y sin retroalimentación.', 3],
+  ['Bodypack', 'Receptor pequeño que cada músico trae en el cinturón o bolsillo. Recibe la señal por radio desde el transmisor y la manda a sus audífonos. Se les carga batería y se les cuida su antena.', 3],
+  ['Transmisor y receptor', 'El transmisor manda la señal por radio. El receptor (como el bodypack) la recibe. Ambos deben estar en el mismo canal para entenderse.', 3],
+  ['Talkback', 'Micrófono que usa quien dirige o coordina para hablarle a los músicos por sus audífonos sin que lo oiga el público.', 3],
+  ['Amplificador de audífonos', 'Aparato que reparte una señal a varios audífonos con volumen individual para cada persona.', 3],
+  ['Potencia (watts)', 'Qué tanta fuerza maneja un amplificador o una bocina. Más watts permite más volumen sin distorsionar, pero no es lo único que hace que una bocina suene bien.', 3],
+  ['Micrófono dinámico', 'El más resistente y común en eventos. No necesita corriente extra y aguanta golpes y volumen alto. Los Shure SM58, PGA48 y SV100 son de este tipo.', 4],
+  ['Micrófono de condensador', 'Más sensible y con más detalle, pero delicado. Necesita phantom (48V) para funcionar. En Zamar de momento no se usa.', 4],
+  ['Patrón polar (cardioide)', 'La zona desde donde el micrófono recoge sonido. El cardioide recoge sobre todo lo que está de frente y poco lo de atrás, lo que ayuda a evitar chillidos.', 4],
+  ['Distancia al micrófono', 'Entre más cerca de la boca, más fuerte y con más graves; entre más lejos, más delgado y con más ruido del lugar. Cantar a una distancia constante, cerca de un puño, ayuda mucho.', 4],
+  ['Pedestal', 'La base o soporte que sostiene el micrófono. Cuida que quede firme y a la altura de la boca.', 4],
+  ['Micrófono inalámbrico', 'Micrófono que manda su señal por radio y no necesita cable, pero sí batería y un receptor aparte.', 4],
+  ['Microfonear', 'Poner un micrófono frente a algo para captar su sonido, por ejemplo frente a la bocina de un amplificador de guitarra.', 4]
+];
+function renderGlos(){
+  chipRow($('#glos-chips'), CAT_GLOS, 'glos', renderGlos);
+  var host = $('#glos-list'); host.replaceChildren();
+  var q = norm(S.q.glos), cat = S.cat.glos;
+  var shown = GLOS.filter(function(g){
+    return (cat === 'Todas' || CAT_GLOS[g[2]] === cat) && (!q || norm(g[0] + ' ' + g[1]).indexOf(q) >= 0);
+  }).sort(function(a, b){ return a[0].localeCompare(b[0], 'es'); });
+  $('#glos-count').textContent = shown.length + (shown.length === 1 ? ' término' : ' términos');
+  if (!shown.length){ host.append(h('p', { class: 'muted', text: 'Ningún término coincide con la búsqueda.' })); return; }
+  shown.forEach(function(g){
+    host.append(h('div', { class: 'glos' },
+      h('div', { class: 'gh' }, h('b', { text: g[0] }), h('span', { class: 'chip muted', text: CAT_GLOS[g[2]] })),
+      h('p', { text: g[1] })));
+  });
+}
+function norm(s){ return String(s || '').toLowerCase().normalize('NFD').split('').filter(function(ch){ var c = ch.charCodeAt(0); return c < 768 || c > 879; }).join(''); }
+
 /* ---------- navegación y arranque ---------- */
 var RENDER = { inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
-function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderHome(); updateDock(); }
+function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderGlos(); renderHome(); updateDock(); }
 
 function route(){
   var t = (location.hash || '').slice(1);
@@ -1269,7 +1365,7 @@ function route(){
   document.querySelectorAll('.dk[data-tab]').forEach(function(b){
     if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  var mo = $('#more'); if (mo){ if (['deseos', 'equipo', 'esquemas'].indexOf(t) >= 0) mo.setAttribute('aria-current', 'page'); else mo.removeAttribute('aria-current'); }
+  var mo = $('#more'); if (mo){ if (['deseos', 'equipo', 'esquemas', 'glosario'].indexOf(t) >= 0) mo.setAttribute('aria-current', 'page'); else mo.removeAttribute('aria-current'); }
   var T = TITLES[t] || TITLES.inicio;
   $('#hero-title').textContent = T[0]; $('#hero-sub').textContent = T[1];
 }
@@ -1295,6 +1391,7 @@ function bind(){
   $('#m-next').addEventListener('click', function(){ S.month = shiftMonth(S.month, 1); renderFin(); });
   $('#inv-q').addEventListener('input', function(e){ S.q.inv = e.target.value; renderInv(); });
   $('#tut-q').addEventListener('input', function(e){ S.q.tut = e.target.value; renderTut(); });
+  $('#glos-q').addEventListener('input', function(e){ S.q.glos = e.target.value; renderGlos(); });
   $('#dlg').addEventListener('click', function(e){ if (e.target === e.currentTarget) e.currentTarget.close(); });
 }
 
