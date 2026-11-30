@@ -210,7 +210,9 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}
 .cal-dow{text-align:center;font-size:.75rem;font-weight:600;color:var(--muted);padding:4px 0}
 .cal-cell{background:var(--surface);border-radius:12px;min-height:46px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.8125rem;font-weight:500}
-.cal-cell.off{background:none}.cal-cell.today{outline:2px solid var(--accent-line)}.cal-cell.has{font-weight:700}
+.cal-cell.off{background:none}
+button.cal-cell{appearance:none;border:0;font-family:inherit;color:var(--fg);cursor:pointer;width:100%}button.cal-cell.today-true{outline:2px solid var(--accent-line)}
+.day-evs{max-height:60vh;overflow-y:auto;margin:10px 0}.day-evs .cal-ev{grid-template-columns:3.2rem minmax(0,1fr);background:var(--bg);box-shadow:none}.cal-cell.today{outline:2px solid var(--accent-line)}.cal-cell.has{font-weight:700}
 .cal-cell .dots{display:flex;gap:3px;font-style:normal}
 .cal-grid b,.cal-key b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa0bd;vertical-align:middle}
 .cal-grid b.good,.cal-key b.good{background:#2a9d6f}.cal-grid b.warn,.cal-key b.warn{background:#e0a01b}.cal-grid b.bad{background:#d64545}.cal-grid b.rec,.cal-key b.rec{background:#1b93b0}
@@ -1331,6 +1333,28 @@ function eventosDelMes(m){
   });
   return out.sort(function(a, b){ return a.f.localeCompare(b.f) || (a.rec ? 1 : 0) - (b.rec ? 1 : 0) || String(a.ev.evento).localeCompare(String(b.ev.evento), 'es'); });
 }
+function evCard(x, byDay){
+  var ev = x.ev, dt = dateOf(x.f);
+  var dn = DIAS[dt.getDay()].charAt(0).toUpperCase() + DIAS[dt.getDay()].slice(1);
+  var when = ev.fin && ev.fecha && !byDay ? dateOf(ev.fecha).getDate() + ' al ' + dateOf(ev.fin).getDate() + ' ' + shortDate(ev.fin).split(' ')[1] : dn + ' ' + dt.getDate();
+  var rows = [];
+  [['Lugar', ev.lugar], ['Horario', ev.horario], ['Hora de reunión', x.rec ? '' : ev.reunion], ['Participantes', x.rec ? '' : ev.participantes], ['Notas', ev.notas]].forEach(function(r){
+    if (r[1] && r[1] !== 'Por definir' || (r[1] === 'Por definir' && r[0] !== 'Notas' && !x.rec)) rows.push(h('div', { class: 'cal-r' }, h('span', { text: r[0] }), h('b', { text: r[1] })));
+  });
+  return h('div', { class: 'cal-ev' + (x.rec ? ' rec' : '') },
+    h('div', { class: 'cal-when' }, h('b', { text: when })),
+    h('div', { class: 'cal-main' },
+      h('div', { class: 'gh' }, h('b', { text: ev.evento }), h('span', { class: 'chip ' + (x.rec ? 'muted' : estadoCal(ev.estado)), text: x.rec ? 'Ensayo' : ev.estado })),
+      rows));
+}
+function openDay(f, evs){
+  var d = $('#sheet'); d.replaceChildren();
+  var dt = dateOf(f), t = dt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  d.append(h('div', { class: 'sheet-in' }, h('div', { class: 'grab' }), h('h3', { id: 'sheet-title', text: t.charAt(0).toUpperCase() + t.slice(1) }),
+    h('div', { class: 'day-evs' }, evs.map(function(x){ return evCard(x, true); })),
+    h('button', { type: 'button', class: 'btn', style: 'width:100%;margin-top:6px', text: 'Cerrar', onclick: function(){ d.close(); } })));
+  d.showModal();
+}
 function estadoCal(e){ return e === 'Confirmado' ? 'good' : (e === 'Por confirmar' || e === 'Por definir') ? 'warn' : e === 'Cancelado' ? 'bad' : 'muted'; }
 function renderCal(){
   var host = $('#cal-body'); if (!host) return;
@@ -1345,7 +1369,7 @@ function renderCal(){
   for (var i = 0; i < first; i++) grid.append(h('div', { class: 'cal-cell off' }));
   for (var d = 1; d <= last; d++){
     var f = ymd(p[0], p[1], d), evs = byDay[f] || [];
-    var cell = h('div', { class: 'cal-cell' + (f === hoy ? ' today' : '') + (evs.length ? ' has' : '') }, h('span', { text: String(d) }));
+    var cell = evs.length ? h('button', { type: 'button', class: 'cal-cell today-' + (f === hoy) + ' has', 'aria-label': d + ': ' + evs.map(function(x){ return x.ev.evento; }).join(', '), onclick: (function(ff, ee){ return function(){ openDay(ff, ee); }; })(f, evs) }, h('span', { text: String(d) })) : h('div', { class: 'cal-cell' + (f === hoy ? ' today' : '') }, h('span', { text: String(d) }));
     if (evs.length){
       var dots = h('i', { class: 'dots' });
       evs.slice(0, 3).forEach(function(x){ dots.append(h('b', { class: x.rec ? 'rec' : estadoCal(x.ev.estado) })); });
@@ -1363,18 +1387,9 @@ function renderCal(){
   host.append(h('h2', { text: 'Agenda del mes' }));
   var shownMulti = {};
   list.forEach(function(x){
-    var ev = x.ev, dt = dateOf(x.f);
+    var ev = x.ev;
     if (ev.fin && ev.fecha){ if (shownMulti[ev.evento + ev.fecha]) return; shownMulti[ev.evento + ev.fecha] = 1; }
-    var when = ev.fin && ev.fecha ? dateOf(ev.fecha).getDate() + ' al ' + dateOf(ev.fin).getDate() + ' ' + shortDate(ev.fin).split(' ')[1] : DIAS[dt.getDay()].charAt(0).toUpperCase() + DIAS[dt.getDay()].slice(1) + ' ' + dt.getDate();
-    var rows = [];
-    [['Lugar', ev.lugar], ['Horario', ev.horario], ['Hora de reunión', x.rec ? '' : ev.reunion], ['Participantes', x.rec ? '' : ev.participantes], ['Notas', ev.notas]].forEach(function(r){
-      if (r[1] && r[1] !== 'Por definir' || (r[1] === 'Por definir' && r[0] !== 'Notas' && !x.rec)) rows.push(h('div', { class: 'cal-r' }, h('span', { text: r[0] }), h('b', { text: r[1] })));
-    });
-    host.append(h('div', { class: 'cal-ev' + (x.rec ? ' rec' : '') },
-      h('div', { class: 'cal-when' }, h('b', { text: when })),
-      h('div', { class: 'cal-main' },
-        h('div', { class: 'gh' }, h('b', { text: ev.evento }), h('span', { class: 'chip ' + (x.rec ? 'muted' : estadoCal(ev.estado)), text: x.rec ? 'Ensayo' : ev.estado })),
-        rows)));
+    host.append(evCard(x, false));
   });
 }
 
