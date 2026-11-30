@@ -339,7 +339,7 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
 
     <section data-view="esquemas" hidden>
       <div class="view-head">
-        <div class="actions"><button class="btn primary" id="esq-add" type="button">+ Agregar esquema</button></div>
+        <div class="actions"><button class="btn primary" id="esq-add" type="button">+ Agregar esquema</button><button class="btn" id="esq-pdf" type="button" data-pdf hidden>Descargar todos en PDF</button></div>
       </div>
       <div id="esq-list"></div>
     </section>
@@ -351,6 +351,7 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
         <button class="btn" id="c-next" type="button" aria-label="Mes siguiente">›</button>
         <button class="btn sm" id="c-hoy" type="button">Hoy</button>
       </div>
+      <div class="actions" style="margin:0 0 14px"><button class="btn" id="c-pdf-mes" type="button" data-pdf hidden>PDF de este mes</button><button class="btn" id="c-pdf-anio" type="button" data-pdf hidden>PDF de todo el año</button></div>
       <div id="cal-body"></div>
     </section>
 
@@ -905,7 +906,10 @@ function renderEsq(){
     if (pasos.length) body.append(h('div', null, h('h3', { text: 'Orden de conexión' }), h('ol', { class: 'steps' }, pasos.map(function(s){ return h('li', { text: s }); }))));
     if (/^img\/[a-z0-9._-]+\.(jpg|png)$/.test(e.imagen || '')) body.append(h('img', { class: 'esq-img', src: e.imagen, alt: 'Diagrama: ' + (e.titulo || 'esquema'), loading: 'lazy' }));
     body.append(linkEl(e.enlace, 'Ver foto o diagrama'));
-    if (S.canWrite) body.append(h('div', null, h('button', { type: 'button', class: 'btn sm', text: 'Editar esquema', onclick: function(){ editEsq(e); } })));
+    var eacts = h('div', { class: 'actions' });
+    if (DLMODE === 'cap' || DLMODE === 'anchor') eacts.append(h('button', { type: 'button', class: 'btn sm', text: 'Descargar PDF', onclick: function(){ pdfEsquemas([e]); } }));
+    if (S.canWrite) eacts.append(h('button', { type: 'button', class: 'btn sm', text: 'Editar esquema', onclick: function(){ editEsq(e); } }));
+    if (eacts.children.length) body.append(eacts);
     var sub = [e.uso, canales.length ? canales.length + (canales.length === 1 ? ' canal' : ' canales') : ''].filter(Boolean).join(' · ');
     host.append(h('details', { class: 'card' },
       h('summary', null, h('span', null, h('span', { class: 'title', text: e.titulo || 'Sin título' }), h('span', { class: 'sub', style: 'display:block', text: sub })), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
@@ -1103,7 +1107,7 @@ function setDlUI(){
 async function initDownloads(){
   if (DLMODE) { setDlUI(); return; }
   try { DLAPI = await window.claude.use('downloads'); DLMODE = DLAPI ? 'cap' : 'none'; } catch (e){ DLMODE = 'none'; }
-  setDlUI(); renderTut();
+  setDlUI(); renderTut(); renderEsq();
 }
 function pdfT(s){
   var map = { 8594: '->', 8658: '->', 8722: '-', 8211: '-', 8212: '-', 8216: "'", 8217: "'", 8218: "'", 8220: '"', 8221: '"', 8222: '"', 8230: '...', 8226: '-', 8734: 'infinito', 8805: '>=', 8804: '<=', 160: ' ' };
@@ -1480,6 +1484,82 @@ function renderGlos(){
 }
 function norm(s){ return String(s || '').toLowerCase().normalize('NFD').split('').filter(function(ch){ var c = ch.charCodeAt(0); return c < 768 || c > 879; }).join(''); }
 
+/* ---------- PDF: esquemas y calendario ---------- */
+function loadImg(src){
+  return new Promise(function(res){
+    fetch(src).then(function(r){ if (!r.ok) throw 0; return r.blob(); }).then(function(b){
+      var fr = new FileReader();
+      fr.onload = function(){ var im = new Image(); im.onload = function(){ res({ data: fr.result, w: im.naturalWidth, h: im.naturalHeight, jpg: /^data:image\/jpe?g/.test(fr.result) }); }; im.onerror = function(){ res(null); }; im.src = fr.result; };
+      fr.onerror = function(){ res(null); }; fr.readAsDataURL(b);
+    }).catch(function(){ res(null); });
+  });
+}
+async function esquemaToPdf(P, e){
+  var canales = Array.isArray(e.canales) ? e.canales : [];
+  P.title(e.titulo || 'Sin título', [e.uso, canales.length ? canales.length + ' canales' : ''].filter(Boolean).join('  |  '));
+  if (e.descripcion) P.para(e.descripcion);
+  if (canales.length){
+    P.h2('Lista de canales');
+    var rows = canales.slice().sort(function(a, b){ var x = parseInt(a.n, 10), y = parseInt(b.n, 10); return (isNaN(x) ? 999 : x) - (isNaN(y) ? 999 : y); }).map(function(c){ return [String(c.n || ''), c.fuente || '-', c.captacion || '-', c.notas || '']; });
+    P.table([{ t: 'Canal', w: 36 }, { t: 'Instrumento o voz', w: 110 }, { t: 'Micrófono o DI', w: 100 }, { t: 'Notas', w: 270 }], rows);
+  }
+  var pasos = lines(e.pasos);
+  if (pasos.length){ P.h2('Orden de conexión'); P.numbered(pasos); }
+  if (/^img\/[a-z0-9._-]+\.(jpg|png)$/.test(e.imagen || '')){
+    var im = await loadImg(e.imagen);
+    if (im){
+      var w = Math.min(P.CW, im.w * 0.75), hh = w * im.h / im.w, maxH = P.H - 56 - P.M - 50;
+      if (hh > maxH){ hh = maxH; w = hh * im.w / im.h; }
+      P.need(hh + 40); P.h2('Diagrama');
+      try { P.doc.addImage(im.data, im.jpg ? 'JPEG' : 'PNG', P.M, P.y, w, hh); P.y += hh + 8; } catch (x){}
+    }
+  }
+  if (safeLink(e.enlace)) P.para('Enlace: ' + safeLink(e.enlace), { size: 9, color: [90, 79, 199] });
+}
+async function pdfEsquemas(list){
+  list = list || S.esq.slice().sort(by(function(e){ return e.titulo || ''; }));
+  if (!list.length){ reportError('Todavía no hay esquemas para descargar.'); return; }
+  var P = pdfNew(); if (!P) return;
+  for (var i = 0; i < list.length; i++){ if (i) P.newPage(); await esquemaToPdf(P, list[i]); }
+  var name = list.length === 1 ? 'Esquema-' + slug(list[0].titulo) + '.pdf' : 'Esquemas-Zamar-' + todayStr() + '.pdf';
+  return savePdf(P.finish(), name);
+}
+function calRows(list){
+  return list.map(function(x){
+    var ev = x.ev, dt = dateOf(x.f);
+    var f = x.rec ? DIAS[dt.getDay()] + ' ' + dt.getDate() : (ev.fin && ev.fecha ? dateOf(ev.fecha).getDate() + ' al ' + dateOf(ev.fin).getDate() : DIAS[dt.getDay()] + ' ' + dt.getDate());
+    var sub = [x.rec ? 'Ensayo' : ev.estado, ev.notas].filter(Boolean).join('. ');
+    var hor = (ev.horario || '') + (!x.rec && ev.reunion && ev.reunion !== 'Por definir' ? '\nReunión: ' + ev.reunion : '');
+    return [f, (ev.evento || '') + '\n' + sub, ev.lugar || '', hor, x.rec ? '' : (ev.participantes && ev.participantes !== 'Por definir' ? ev.participantes : '')];
+  });
+}
+var CAL_COLS = [{ t: 'Día', w: 54 }, { t: 'Evento', w: 150 }, { t: 'Lugar', w: 110 }, { t: 'Horario', w: 90 }, { t: 'Participantes', w: 116 }];
+function dedupMulti(list){ var seen = {}; return list.filter(function(x){ var ev = x.ev; if (ev.fin && ev.fecha){ var k = ev.evento + ev.fecha; if (seen[k]) return false; seen[k] = 1; } return true; }); }
+function pdfCalendarioMes(){
+  var m = S.cmonth, list = dedupMulti(eventosDelMes(m));
+  var P = pdfNew(); if (!P) return;
+  P.title('Calendario: ' + monthLabel(m), 'Ministerio Zamar  |  Generado el ' + fechaLarga());
+  if (!list.length) P.para('No hay eventos este mes.');
+  else P.table(CAL_COLS, calRows(list), { subCol: 1 });
+  return savePdf(P.finish(), 'Calendario-Zamar-' + m + '.pdf');
+}
+function pdfCalendarioAnio(){
+  var y = S.cmonth.slice(0, 4), P = pdfNew(); if (!P) return;
+  P.title('Calendario ' + y, 'Ministerio Zamar  |  Generado el ' + fechaLarga());
+  (S.eve || []).filter(function(ev){ return ev.repite === 'semanal'; }).forEach(function(ev){
+    var dias = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+    P.para(ev.evento + ': todos los ' + dias[ev.dia] + (ev.horario ? ', ' + ev.horario : '') + (ev.lugar ? ' (' + ev.lugar + ')' : '') + (ev.excepciones && ev.excepciones.length ? '. Sin ensayo: ' + ev.excepciones.filter(function(f){ return f.slice(0, 4) === y; }).map(shortDate).join(', ') : '') + '.', { size: 10, italic: true });
+  });
+  var any = false;
+  for (var i = 1; i <= 12; i++){
+    var m = y + '-' + pad(i), list = dedupMulti(eventosDelMes(m).filter(function(x){ return !x.rec; }));
+    if (!list.length) continue;
+    any = true; P.h2(monthLabel(m)); P.table(CAL_COLS, calRows(list), { subCol: 1 }); P.y += 6;
+  }
+  if (!any) P.para('No hay eventos registrados en ' + y + '.');
+  return savePdf(P.finish(), 'Calendario-Zamar-' + y + '.pdf');
+}
+
 /* ---------- navegación y arranque ---------- */
 var RENDER = { eve: renderCal, inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
 function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderGlos(); renderCal(); renderHome(); updateDock(); }
@@ -1507,6 +1587,9 @@ function bind(){
   $('#inv-add').addEventListener('click', function(){ editInv(); });
   $('#inv-pdf').addEventListener('click', function(){ pdfInventario(); });
   $('#tut-pdf').addEventListener('click', function(){ pdfTutorials(); });
+  $('#esq-pdf').addEventListener('click', function(){ pdfEsquemas(); });
+  $('#c-pdf-mes').addEventListener('click', function(){ pdfCalendarioMes(); });
+  $('#c-pdf-anio').addEventListener('click', function(){ pdfCalendarioAnio(); });
   $('#fin-pdf').addEventListener('click', function(){ pdfCuentas(); });
   $('#tut-add').addEventListener('click', function(){ editTut(); });
   $('#esq-add').addEventListener('click', function(){ editEsq(); });
