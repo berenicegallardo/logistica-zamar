@@ -273,7 +273,7 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
 
     <section data-view="inventario" hidden>
       <div class="view-head">
-        <div class="actions"><button class="btn primary" id="inv-add" type="button">+ Agregar artículo</button></div>
+        <div class="actions"><button class="btn primary" id="inv-add" type="button">+ Agregar artículo</button><button class="btn" id="inv-pdf" type="button" data-pdf hidden>Descargar PDF</button></div>
       </div>
       <div class="stats" id="inv-stats"></div>
       <div class="tools">
@@ -295,12 +295,13 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
         <div class="mlabel" id="m-label" aria-live="polite"></div>
         <button class="btn" id="m-next" type="button" aria-label="Mes siguiente">›</button>
       </div>
+      <div class="actions" style="margin:0 0 14px"><button class="btn" id="fin-pdf" type="button" data-pdf hidden>Descargar PDF de este mes</button></div>
       <div id="fin-body"></div>
     </section>
 
     <section data-view="equipo" hidden>
       <div class="view-head">
-        <div class="actions"><button class="btn primary" id="tut-add" type="button">+ Agregar tutorial</button></div>
+        <div class="actions"><button class="btn primary" id="tut-add" type="button">+ Agregar tutorial</button><button class="btn" id="tut-pdf" type="button" data-pdf hidden>Descargar todos en PDF</button></div>
       </div>
       <div class="tools">
         <input class="search" id="tut-q" type="search" placeholder="Buscar tutorial" aria-label="Buscar tutoriales" autocomplete="off">
@@ -339,6 +340,7 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
 <dialog id="sheet" class="sheet" aria-labelledby="sheet-title"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 
+<script src="jspdf.umd.min.js"></script>
 <script>
 (function(){
 'use strict';
@@ -807,7 +809,10 @@ function renderTut(){
     if (steps.length) body.append(h('div', null, h('h3', { text: 'Pasos' }), h('ol', { class: 'steps' }, steps.map(function(s){ return h('li', { text: s }); }))));
     if (t.cuidado) body.append(h('div', { class: 'callout' }, h('b', { text: 'Cuidado: ' }), t.cuidado));
     body.append(linkEl(t.enlace, 'Ver video o guía'));
-    if (S.canWrite) body.append(h('div', null, h('button', { type: 'button', class: 'btn sm', text: 'Editar tutorial', onclick: function(){ editTut(t); } })));
+    var acts = h('div', { class: 'actions' });
+    if (DLMODE === 'cap' || DLMODE === 'anchor') acts.append(h('button', { type: 'button', class: 'btn sm', text: 'Descargar PDF', onclick: function(){ pdfTutorials([t]); } }));
+    if (S.canWrite) acts.append(h('button', { type: 'button', class: 'btn sm', text: 'Editar tutorial', onclick: function(){ editTut(t); } }));
+    if (acts.childNodes.length) body.append(acts);
     host.append(h('details', { class: 'card' },
       h('summary', null, h('span', null, h('span', { class: 'title', text: t.titulo || 'Sin título' }), h('span', { class: 'sub', style: 'display:block', text: [t.categoria, t.resumen].filter(Boolean).join(' · ') })), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
       body));
@@ -1040,6 +1045,219 @@ function renderHome(){
 }
 function updateDock(){ var q = $('#quick'); if (q) q.classList.toggle('off', !S.canWrite && !S.canFin); }
 
+
+/* ---------- descargas en PDF ---------- */
+var DLMODE = (window.claude && window.claude.use) ? null : 'anchor', DLAPI = null;
+function setDlUI(){
+  document.querySelectorAll('[data-pdf]').forEach(function(b){ b.hidden = !(DLMODE === 'cap' || DLMODE === 'anchor'); });
+}
+async function initDownloads(){
+  if (DLMODE) { setDlUI(); return; }
+  try { DLAPI = await window.claude.use('downloads'); DLMODE = DLAPI ? 'cap' : 'none'; } catch (e){ DLMODE = 'none'; }
+  setDlUI(); renderTut();
+}
+function pdfT(s){
+  var map = { 8594: '->', 8658: '->', 8722: '-', 8211: '-', 8212: '-', 8216: "'", 8217: "'", 8218: "'", 8220: '"', 8221: '"', 8222: '"', 8230: '...', 8226: '-', 8734: 'infinito', 8805: '>=', 8804: '<=', 160: ' ' };
+  var out = '';
+  String(s == null ? '' : s).split('').forEach(function(ch){
+    var c = ch.charCodeAt(0);
+    if (map[c] != null) out += map[c];
+    else if (c <= 255) out += ch;
+    else if (c >= 8192 && c <= 8303) out += ' ';
+  });
+  return out;
+}
+function pdfNew(){
+  var J = window.jspdf && window.jspdf.jsPDF;
+  if (!J){ reportError('No se pudo cargar el generador de PDF. Revisa tu conexión e intenta de nuevo.'); return null; }
+  var doc = new J({ unit: 'pt', format: 'letter' });
+  var P = { doc: doc, W: 612, H: 792, M: 48, y: 48 };
+  P.CW = P.W - 2 * P.M;
+  function lim(){ return P.H - 56; }
+  P.need = function(h){ if (P.y + h > lim()){ doc.addPage(); P.y = P.M; return true; } return false; };
+  P.newPage = function(){ doc.addPage(); P.y = P.M; };
+  P.title = function(t, sub){
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(60, 50, 140);
+    doc.text(pdfT(t), P.M, P.y + 16); P.y += 26;
+    if (sub){ doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(110, 108, 135); doc.text(pdfT(sub), P.M, P.y + 4); P.y += 16; }
+    doc.setDrawColor(200, 196, 235); doc.setLineWidth(1); doc.line(P.M, P.y, P.W - P.M, P.y); P.y += 14;
+  };
+  P.h2 = function(t){
+    P.need(34); P.y += 6;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(60, 50, 140);
+    doc.text(pdfT(t), P.M, P.y + 11); P.y += 20;
+  };
+  P.para = function(t, o){
+    o = o || {}; var size = o.size || 10.5, ind = o.indent || 0, lh = size * 1.35;
+    doc.setFont('helvetica', o.bold ? 'bold' : (o.italic ? 'italic' : 'normal')); doc.setFontSize(size);
+    var c = o.color || [38, 35, 63]; doc.setTextColor(c[0], c[1], c[2]);
+    var ls = doc.splitTextToSize(pdfT(t), P.CW - ind);
+    ls.forEach(function(l){ P.need(lh); doc.text(l, P.M + ind, P.y + size); P.y += lh; });
+    P.y += (o.after == null ? 4 : o.after);
+  };
+  P.numbered = function(items){
+    var size = 10.5, lh = size * 1.4;
+    items.forEach(function(it, i){
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(38, 35, 63);
+      var ls = doc.splitTextToSize(pdfT(it), P.CW - 24);
+      P.need(lh * Math.min(ls.length, 2));
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(90, 79, 199); doc.text((i + 1) + '.', P.M + 2, P.y + size);
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(38, 35, 63);
+      ls.forEach(function(l, k){ if (k) P.need(lh); doc.text(l, P.M + 24, P.y + size); P.y += lh; });
+      P.y += 3;
+    });
+  };
+  /* tabla: cols = [{t:'Título', w:ancho, a:'r'?}], rows = [[celda,...]]; celda = texto; en la primera columna lo que sigue al primer salto de línea sale en gris */
+  P.table = function(cols, rows, opt){
+    opt = opt || {}; var size = 9, lh = 12, pad = 4, sc = opt.subCol != null ? opt.subCol : (opt.sub ? 0 : -1);
+    var total = cols.reduce(function(a, c){ return a + c.w; }, 0), k = P.CW / total;
+    var xs = [], x = P.M; cols.forEach(function(c){ xs.push(x); x += c.w * k; });
+    function header(){
+      P.need(22);
+      doc.setFillColor(232, 230, 250); doc.rect(P.M, P.y, P.CW, 18, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(size); doc.setTextColor(60, 50, 140);
+      cols.forEach(function(c, i){
+        if (c.a === 'r') doc.text(pdfT(c.t), xs[i] + c.w * k - pad, P.y + 12, { align: 'right' }); else doc.text(pdfT(c.t), xs[i] + pad, P.y + 12);
+      });
+      P.y += 18;
+    }
+    header();
+    rows.forEach(function(r){
+      var cells = r.cells || r, bold = !!r.bold;
+      var wrapped = cells.map(function(v, i){
+        var s = pdfT(v), first = (i === sc), parts = first ? s.split('\n') : [s];
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(size);
+        var main = doc.splitTextToSize(parts[0], cols[i].w * k - 2 * pad);
+        var extra = parts.length > 1 ? doc.splitTextToSize(parts.slice(1).join(' '), cols[i].w * k - 2 * pad) : [];
+        return { main: main, extra: extra };
+      });
+      var n = Math.max.apply(null, wrapped.map(function(w){ return w.main.length + w.extra.length; })), h = n * lh + 2 * pad - 2;
+      if (P.y + h > lim()){ P.newPage(); header(); }
+      wrapped.forEach(function(w, i){
+        var yy = P.y + pad + size - 1;
+        doc.setFont('helvetica', (i === sc) || bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(38, 35, 63);
+        w.main.forEach(function(l){
+          if (cols[i].a === 'r') doc.text(l, xs[i] + cols[i].w * k - pad, yy, { align: 'right' }); else doc.text(l, xs[i] + pad, yy);
+          yy += lh;
+        });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(115, 112, 140);
+        w.extra.forEach(function(l){ doc.text(l, xs[i] + pad, yy); yy += lh; });
+      });
+      P.y += h;
+      doc.setDrawColor(228, 226, 242); doc.setLineWidth(0.5); doc.line(P.M, P.y, P.W - P.M, P.y);
+    });
+    P.y += 8;
+  };
+  P.finish = function(){
+    var n = doc.getNumberOfPages();
+    for (var i = 1; i <= n; i++){
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(130, 128, 150);
+      doc.text('Zamar - Ministerio de música católica', P.M, P.H - 28);
+      doc.text('Página ' + i + ' de ' + n, P.W - P.M, P.H - 28, { align: 'right' });
+    }
+    return doc;
+  };
+  return P;
+}
+function fechaLarga(){ return new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }); }
+function slug(s){
+  var t = pdfT(s).toLowerCase().normalize('NFD').split('').filter(function(ch){ var c = ch.charCodeAt(0); return c < 768 || c > 879; }).join('');
+  return t.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/g, '') || 'documento';
+}
+async function savePdf(doc, filename){
+  try {
+    var blob = doc.output('blob');
+    if (DLMODE === 'cap'){ await DLAPI.save({ filename: filename, data: blob }); return; }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  } catch (e){
+    if (e && e.code === 'declined') return;
+    reportError('No se pudo descargar el PDF. Intenta de nuevo.');
+  }
+}
+
+function pdfInventario(){
+  var P = pdfNew(); if (!P) return;
+  var items = S.inv.slice().sort(function(a, b){ return (a.categoria || '').localeCompare(b.categoria || '', 'es') || (a.nombre || '').localeCompare(b.nombre || '', 'es'); });
+  var piezas = items.reduce(function(a, i){ return a + num(i.cantidad); }, 0);
+  P.title('Inventario del ministerio', 'Actualizado el ' + fechaLarga() + '  |  ' + items.length + ' artículos, ' + piezas + ' piezas');
+  var cats = [];
+  items.forEach(function(i){ var c = i.categoria || 'Otro'; if (cats.indexOf(c) < 0) cats.push(c); });
+  var cols = [{ t: 'Artículo', w: 190 }, { t: 'Cant.', w: 34, a: 'r' }, { t: 'Estado', w: 64 }, { t: 'Propietario', w: 96 }, { t: 'Dónde está', w: 132 }];
+  cats.forEach(function(c){
+    P.h2(c);
+    P.table(cols, items.filter(function(i){ return (i.categoria || 'Otro') === c; }).map(function(i){
+      return [
+        (i.nombre || 'Sin nombre') + (i.notas ? '\n' + i.notas : ''),
+        i.cantidad == null || i.cantidad === '' ? '?' : String(num(i.cantidad)),
+        i.estado || '-',
+        esPersonal(i) ? 'De ' + (i.duenio || 'un integrante') : 'Ministerio Zamar',
+        i.ubicacion || '-'
+      ];
+    }), { sub: true });
+  });
+  return savePdf(P.finish(), 'Inventario-Zamar-' + todayStr() + '.pdf');
+}
+
+function tutorialToPdf(P, t){
+  P.title(t.titulo || 'Sin título', [t.categoria, t.resumen].filter(Boolean).join('  |  '));
+  var steps = lines(t.pasos);
+  if (steps.length){ P.h2('Pasos'); P.numbered(steps); }
+  if (t.cuidado){ P.h2('Cuidado'); P.para(t.cuidado, { color: [120, 70, 0] }); }
+  if (safeLink(t.enlace)){ P.para('Enlace: ' + safeLink(t.enlace), { size: 9, color: [90, 79, 199] }); }
+}
+function pdfTutorials(list){
+  list = list || S.tut.slice().sort(function(a, b){ return (a.categoria || '').localeCompare(b.categoria || '', 'es') || (a.titulo || '').localeCompare(b.titulo || '', 'es'); });
+  if (!list.length){ reportError('Todavía no hay tutoriales para descargar.'); return; }
+  var P = pdfNew(); if (!P) return;
+  list.forEach(function(t, i){ if (i) P.newPage(); tutorialToPdf(P, t); });
+  var name = list.length === 1 ? 'Manual-' + slug(list[0].titulo) + '.pdf' : 'Manuales-Zamar-' + todayStr() + '.pdf';
+  return savePdf(P.finish(), name);
+}
+
+function pdfCuentas(){
+  var m = S.month, P = pdfNew(); if (!P) return;
+  var inM = S.fin.filter(function(f){ return monthOf(f) === m; });
+  var ing = sumOf(inM.filter(function(f){ return f.tipo === 'ingreso' && isPaid(f); }));
+  var egr = sumOf(inM.filter(function(f){ return f.tipo === 'egreso' && isPaid(f); }));
+  var porPagar = sumOf(inM.filter(function(f){ return f.tipo === 'egreso' && !isPaid(f); }));
+  var porCobrar = sumOf(inM.filter(function(f){ return f.tipo === 'ingreso' && !isPaid(f); }));
+  var cajaPrev = S.fin.filter(function(f){ return monthOf(f) < m && isPaid(f); }).reduce(function(a, f){ return a + (f.tipo === 'ingreso' ? 1 : -1) * num(f.monto); }, 0);
+  var ingAcum = cajaPrev + ing, caja = ingAcum - egr;
+  function money(v){ return (v < 0 ? '-' : '') + mxn.format(Math.abs(v)); }
+  P.title('Cuentas: ' + monthLabel(m), 'Ministerio Zamar  |  Generado el ' + fechaLarga());
+  P.h2('Resumen del mes');
+  var rs = [['Ingresos del mes', money(ing)], ['Caja del mes anterior', money(cajaPrev)], ['Ingresos acumulados', money(ingAcum)], ['Egresos', money(egr)]];
+  if (porPagar) rs.push(['Por pagar', money(porPagar)]);
+  if (porCobrar) rs.push(['Por cobrar', money(porCobrar)]);
+  rs.push({ cells: ['Caja al cierre', money(caja)], bold: true });
+  P.table([{ t: 'Concepto', w: 300 }, { t: 'Monto', w: 120, a: 'r' }], rs);
+  P.para('Ingresos acumulados = caja del mes anterior + ingresos del mes. Caja al cierre = ingresos acumulados - egresos.', { size: 8.5, color: [115, 112, 140] });
+  var byCat = {};
+  inM.filter(function(f){ return f.tipo === 'egreso' && isPaid(f); }).forEach(function(f){ var k = f.categoria || 'Otro'; byCat[k] = (byCat[k] || 0) + num(f.monto); });
+  var cats = Object.keys(byCat).map(function(k){ return [k, byCat[k]]; }).sort(function(a, b){ return b[1] - a[1]; });
+  if (cats.length){
+    P.h2('En qué se gastó');
+    P.table([{ t: 'Categoría', w: 300 }, { t: 'Monto', w: 120, a: 'r' }], cats.map(function(c){ return [c[0], mxn.format(c[1])]; }));
+  }
+  P.h2('Movimientos');
+  var rows = [];
+  if (cajaPrev) rows.push([shortDate(m + '-01'), 'Caja del mes anterior\nDinero que quedó al cierre del mes pasado (no es un ingreso nuevo)', 'Arrastre', money(cajaPrev)]);
+  inM.slice().sort(function(a, b){ return String(a.fecha).localeCompare(String(b.fecha)) || String(a.creado || '').localeCompare(String(b.creado || '')); }).forEach(function(f){
+    var isIn = f.tipo === 'ingreso';
+    rows.push([
+      shortDate(f.fecha),
+      (f.concepto || 'Sin concepto') + (f.notas ? '\n' + f.notas : ''),
+      (f.categoria || '-') + (isPaid(f) ? '' : (isIn ? ' (por cobrar)' : ' (por pagar)')),
+      (isIn ? '+' : '-') + mxn.format(num(f.monto))
+    ]);
+  });
+  if (!rows.length) P.para('No hay movimientos en este mes.', { color: [115, 112, 140] });
+  else P.table([{ t: 'Fecha', w: 54 }, { t: 'Concepto', w: 250 }, { t: 'Categoría', w: 110 }, { t: 'Monto', w: 90, a: 'r' }], rows.map(function(r){ return r; }), { subCol: 1 });
+  return savePdf(P.finish(), 'Cuentas-Zamar-' + m + '.pdf');
+}
+
 /* ---------- navegación y arranque ---------- */
 var RENDER = { inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
 function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderHome(); updateDock(); }
@@ -1065,6 +1283,9 @@ function bind(){
   $('#sheet').addEventListener('click', function(e){ if (e.target === e.currentTarget) e.currentTarget.close(); });
   window.addEventListener('hashchange', route);
   $('#inv-add').addEventListener('click', function(){ editInv(); });
+  $('#inv-pdf').addEventListener('click', function(){ pdfInventario(); });
+  $('#tut-pdf').addEventListener('click', function(){ pdfTutorials(); });
+  $('#fin-pdf').addEventListener('click', function(){ pdfCuentas(); });
   $('#tut-add').addEventListener('click', function(){ editTut(); });
   $('#esq-add').addEventListener('click', function(){ editEsq(); });
   $('#des-add').addEventListener('click', function(){ editDes(); });
@@ -1100,7 +1321,7 @@ function load(d){
   renderAll();
 }
 async function init(){
-  bind(); route(); renderAll();
+  bind(); route(); renderAll(); setDlUI();
   var form = document.getElementById('lockForm'), pw = document.getElementById('pw'), err = document.getElementById('lockErr'), btn = document.getElementById('lockBtn');
   var saved = ''; try { saved = localStorage.getItem('zamar-pw') || ''; } catch (e){}
   async function attempt(p, silent){
