@@ -221,7 +221,7 @@ button.cal-cell{appearance:none;border:0;font-family:inherit;color:var(--fg);cur
 .cal-ev.rec{padding:10px 16px}
 .cal-when b{font-size:.9rem;color:var(--accent-ink-2,#4a3fb0);}
 .cal-main{min-width:0}.cal-main .gh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:4px}
-.cal-r{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:8px;font-size:.875rem;padding:2px 0}.cal-r span{color:var(--muted)}.cal-r b{font-weight:500;overflow-wrap:anywhere}
+.cal-r{display:grid;grid-template-columns:6.4rem minmax(0,1fr);gap:8px;font-size:.875rem;padding:2px 0}.cal-r span{color:var(--muted)}.cal-r b{font-weight:500;overflow-wrap:anywhere}
 .t-mint{background:#d9f3ea}.t-mint .ic{background:#2f9e7e}
 .glos{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(60,50,120,.08)}
 .glos .gh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:4px}
@@ -1342,7 +1342,7 @@ function evCard(x, byDay){
   var dn = DIAS[dt.getDay()].charAt(0).toUpperCase() + DIAS[dt.getDay()].slice(1);
   var when = ev.fin && ev.fecha && !byDay ? dateOf(ev.fecha).getDate() + ' al ' + dateOf(ev.fin).getDate() + ' ' + shortDate(ev.fin).split(' ')[1] : dn + ' ' + dt.getDate();
   var rows = [];
-  [['Lugar', ev.lugar], ['Horario', ev.horario], ['Hora de reunión', x.rec ? '' : ev.reunion], ['Participantes', x.rec ? '' : ev.participantes], ['Notas', ev.notas]].forEach(function(r){
+  [['Lugar', ev.lugar], ['Horario', ev.horario], ['Hora de reunión', x.rec ? '' : ev.reunion], ['Participantes', x.rec ? '' : ev.participantes], ['Color de playera', x.rec && !ev.playera ? '' : (ev.playera || 'Por definir')], ['Notas', ev.notas]].forEach(function(r){
     if (r[1] && r[1] !== 'Por definir' || (r[1] === 'Por definir' && r[0] !== 'Notas' && !x.rec)) rows.push(h('div', { class: 'cal-r' }, h('span', { text: r[0] }), h('b', { text: r[1] })));
   });
   return h('div', { class: 'cal-ev' + (x.rec ? ' rec' : '') },
@@ -1529,7 +1529,7 @@ function calRows(list){
     var ev = x.ev, dt = dateOf(x.f);
     var f = x.rec ? DIAS[dt.getDay()] + ' ' + dt.getDate() : (ev.fin && ev.fecha ? dateOf(ev.fecha).getDate() + ' al ' + dateOf(ev.fin).getDate() : DIAS[dt.getDay()] + ' ' + dt.getDate());
     var sub = [x.rec ? 'Ensayo' : ev.estado, ev.notas].filter(Boolean).join('. ');
-    var hor = (ev.horario || '') + (!x.rec && ev.reunion && ev.reunion !== 'Por definir' ? '\nReunión: ' + ev.reunion : '');
+    var hor = (ev.horario || '') + (!x.rec && ev.reunion && ev.reunion !== 'Por definir' ? '\nReunión: ' + ev.reunion : '') + (ev.playera ? '\nPlayera: ' + ev.playera : '');
     return [f, (ev.evento || '') + '\n' + sub, ev.lugar || '', hor, x.rec ? '' : (ev.participantes && ev.participantes !== 'Por definir' ? ev.participantes : '')];
   });
 }
