@@ -104,7 +104,7 @@ textarea{min-height:90px;resize:vertical}
 .empty b{color:var(--fg);font-size:1.0625rem}
 .empty p{max-width:46ch}
 .empty .btn{margin-top:10px}
-.banner{border:1px solid var(--warn);color:var(--warn);background:#fff9ec;border-radius:16px;padding:11px 14px;margin-bottom:16px;font-size:.875rem}
+.banner{color:var(--muted);text-align:center;font-size:.8rem;margin:8px 0 24px;padding:0 16px}
 
 /* Cuentas */
 .monthbar{display:flex;align-items:center;gap:8px}
@@ -264,8 +264,6 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
   </header>
 
   <main class="wrap">
-    <div id="banner" class="banner" role="status" hidden></div>
-    <button class="btn" id="installBtn" hidden>Instalar la app en este teléfono</button>
 
     <section data-view="inicio" hidden>
       <div id="home"></div>
@@ -325,6 +323,8 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
       <div id="esq-list"></div>
     </section>
   </main>
+  <p id="banner" class="banner" role="status" hidden></p>
+  <div style="text-align:center;margin:0 16px 24px"><button class="btn" id="installBtn" hidden>Instalar la app en este teléfono</button></div>
 </div>
 
 <nav class="dock" aria-label="Secciones">
@@ -1023,7 +1023,7 @@ function renderHome(){
     cards.push(h('div', { class: 'sum' }, h('span', { text: 'Caja del ministerio' }), h('b', { class: caja < 0 ? 'neg' : '', text: (caja < 0 ? '−' : '') + mxn.format(Math.abs(caja)) }), h('small', { text: 'Al día de hoy, ' + monthLabel(m).toLowerCase() })));
     var hoy = localToday();
     var next = S.fin.filter(function(f){ return f.tipo === 'egreso' && !isPaid(f) && String(f.fecha) >= hoy; }).sort(function(a, b){ return String(a.fecha).localeCompare(String(b.fecha)); })[0];
-    if (next) cards.push(h('div', { class: 'sum' }, h('span', { text: 'Próximo pago' }), h('b', { text: mxn.format(num(next.monto)) }), h('small', { text: (next.concepto || 'Pago') + ' · ' + shortDate(next.fecha) })));
+    cards.push(h('div', { class: 'sum' }, h('span', { text: 'Próximo pago' }), h('b', { text: next ? mxn.format(num(next.monto)) : 'Del 5 al 11' }), h('small', { text: (next ? (next.concepto || 'Pago') + ' · ' : '') + 'pago del 5 al 11 de cada mes' })));
   }
   if (S.loaded.des && S.des.length) cards.push(h('div', { class: 'sum' }, h('span', { text: 'Por comprar' }), h('b', { text: String(pend.length) }), h('small', { text: pendTotal ? 'Aprox. ' + mxn.format(pendTotal) + ' en la lista' : 'Artículos en la lista' })));
   if (cards.length) host.append(h('div', { class: 'sumrow' }, cards));
