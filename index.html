@@ -206,6 +206,11 @@ dialog.sheet{margin:auto auto 0;width:min(560px,100vw);max-width:100vw;border-ra
 .t-coral{background:#fde4df}.t-coral .ic{background:#e8503e}
 .t-cyan{background:#d6f2f8}.t-cyan .ic{background:#1b93b0}
 .t-slate{background:#e6e7ef}.t-slate .ic{background:#5a5f78}
+.t-lilac{background:#e6e1fb}.t-lilac .ic{background:#6f63d6}
+.acu{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(60,50,120,.08)}
+.acu .gh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}.acu .gh b{font-size:1.05rem}
+.acu p{margin:0 0 6px;line-height:1.5}.acu ul{margin:4px 0 4px;padding-left:1.2rem;line-height:1.5}.acu li{margin-bottom:5px}
+.acu .acu-nota{color:var(--muted);font-style:italic;margin-top:6px}
 .t-sun{background:#fdf0cf}.t-sun .ic{background:#d9980f}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}
 .cal-dow{text-align:center;font-size:.75rem;font-weight:600;color:var(--muted);padding:4px 0}
@@ -344,6 +349,11 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
       <div id="esq-list"></div>
     </section>
 
+    <section data-view="acuerdos" hidden>
+      <div class="actions" style="margin:0 0 14px"><button class="btn" id="acu-pdf" type="button" data-pdf hidden>Descargar PDF</button></div>
+      <div id="acu-list"></div>
+    </section>
+
     <section data-view="calendario" hidden>
       <div class="monthbar" style="margin-bottom:14px">
         <button class="btn" id="c-prev" type="button" aria-label="Mes anterior">‹</button>
@@ -434,7 +444,7 @@ function clean(item){ var o = {}; if (!item) return o; Object.keys(item).forEach
 function by(f){ return function(a, b){ return f(a).localeCompare(f(b), 'es'); }; }
 
 /* ---------- datos ---------- */
-var COLS = { eve: 'eventos', inv: 'inventario', fin: 'finanzas', tut: 'tutoriales', esq: 'esquemas', apo: 'aportaciones', des: 'deseos' };
+var COLS = { acu: 'acuerdos', eve: 'eventos', inv: 'inventario', fin: 'finanzas', tut: 'tutoriales', esq: 'esquemas', apo: 'aportaciones', des: 'deseos' };
 var CAT_INV = ['Audio', 'Instrumentos', 'Cables', 'Iluminación', 'Accesorios', 'Otro'];
 var ESTADOS_INV = ['Bueno', 'Regular', 'Para reparar'];
 var PROPIETARIOS = ['Ministerio Zamar', 'De un integrante'];
@@ -442,11 +452,11 @@ function esPersonal(i){ return i.propietario === 'De un integrante'; }
 var CAT_ING = ['Aportación del grupo', 'Donativo', 'Evento', 'Venta', 'Otro'];
 var CAT_EGR = ['Equipo', 'Reparaciones', 'Transporte', 'Alimentos', 'Material e impresión', 'Renta de sonido', 'Otro'];
 var CAT_TUT = ['Mezcladora', 'Bocinas', 'Micrófonos', 'Instrumentos', 'Montaje', 'Otro'];
-var TABS = ['inicio', 'inventario', 'cuentas', 'deseos', 'equipo', 'esquemas', 'glosario', 'calendario'];
+var TABS = ['inicio', 'inventario', 'cuentas', 'deseos', 'equipo', 'esquemas', 'glosario', 'calendario', 'acuerdos'];
 
 var S = {
-  db: null, eve: [], inv: [], fin: [], tut: [], esq: [], apo: [], des: [],
-  loaded: { eve: false, inv: false, fin: false, tut: false, esq: false, apo: false, des: false },
+  db: null, acu: [], eve: [], inv: [], fin: [], tut: [], esq: [], apo: [], des: [],
+  loaded: { acu: false, eve: false, inv: false, fin: false, tut: false, esq: false, apo: false, des: false },
   month: curMonth(), cmonth: curMonth(),
   q: { inv: '', tut: '', glos: '' }, cat: { inv: 'Todas', tut: 'Todas', glos: 'Todas' },
   canWrite: true, canFin: true
@@ -1008,12 +1018,13 @@ function editDes(item){
 }
 
 /* ---------- inicio, hojas inferiores y barra ---------- */
-var TITLES = {"inventario": ["Inventario", "Lo que tiene el ministerio: sonido, instrumentos, cables y accesorios, con su estado y dónde está."], "cuentas": ["Cuentas", "Ingresos, egresos y pagos pendientes, mes por mes."], "deseos": ["Lista de deseos", "Lo que queremos comprar para el ministerio, con su precio y lo que ya se compró."], "equipo": ["Equipo y tutoriales", "Cómo conectar, encender y cuidar cada aparato, en pasos cortos para quien lo use por primera vez."], "calendario": ["Calendario", "Eventos, misas y ensayos del ministerio: cuándo, dónde, a qué hora y quién va."], "glosario": ["Glosario", "Palabras de sonido explicadas con sencillez, para entender qué es cada cosa y cómo se llama."], "esquemas": ["Esquemas de conexión", "Listas de canales y orden de conexión para armar el sonido en vivo. Se completan poco a poco, evento por evento."], "inicio": ["Logística Zamar", "Todo lo que el ministerio necesita para servir en un solo lugar: inventario, cuentas, lista de deseos, tutoriales de equipo y esquemas de conexión."]};
+var TITLES = {"inventario": ["Inventario", "Lo que tiene el ministerio: sonido, instrumentos, cables y accesorios, con su estado y dónde está."], "cuentas": ["Cuentas", "Ingresos, egresos y pagos pendientes, mes por mes."], "deseos": ["Lista de deseos", "Lo que queremos comprar para el ministerio, con su precio y lo que ya se compró."], "equipo": ["Equipo y tutoriales", "Cómo conectar, encender y cuidar cada aparato, en pasos cortos para quien lo use por primera vez."], "acuerdos": ["Acuerdos y reglamento", "Lo que acordamos como grupo: ensayos, reglas, multas y cuotas."], "calendario": ["Calendario", "Eventos, misas y ensayos del ministerio: cuándo, dónde, a qué hora y quién va."], "glosario": ["Glosario", "Palabras de sonido explicadas con sencillez, para entender qué es cada cosa y cómo se llama."], "esquemas": ["Esquemas de conexión", "Listas de canales y orden de conexión para armar el sonido en vivo. Se completan poco a poco, evento por evento."], "inicio": ["Logística Zamar", "Todo lo que el ministerio necesita para servir en un solo lugar: inventario, cuentas, lista de deseos, tutoriales de equipo y esquemas de conexión."]};
 var ICON = {
   inventario: ['M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z', 'M3 7.5 12 12l9-4.5M12 12v9'],
   cuentas: ['M5.5 6h13A2.5 2.5 0 0 1 21 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-8A2.5 2.5 0 0 1 5.5 6z', 'M3 10.5h18M16.5 15h.01'],
   deseos: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
   equipo: ['M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M6 11a6 6 0 0 0 12 0M12 17v4'],
+  acuerdos: ['M7 3.5h8l3.5 3.5V20.5H7z', 'M14.5 3.5V7.5h4', 'M9.5 12h6M9.5 15.5h6'],
   calendario: ['M4.5 6h15v13.5h-15z', 'M4.5 10.5h15M8.5 3.5v4M15.5 3.5v4'],
   glosario: ['M5 4.5h11a3 3 0 0 1 3 3V19.5H8a3 3 0 0 1-3-3z', 'M5 16.5a3 3 0 0 1 3-3h11', 'M9.5 8h6'],
   esquemas: ['M3.5 5h6v5h-6z', 'M14.5 14h6v5h-6z', 'M9.5 7.5H12a2.5 2.5 0 0 1 2.5 2.5v4'],
@@ -1055,6 +1066,7 @@ function moreMenu(){
     { label: 'Lista de deseos', sub: 'Lo que queremos comprar', icon: ICON.deseos, color: '#e8503e', run: function(){ go('deseos'); } },
     { label: 'Equipo y tutoriales', sub: 'Cómo usar cada aparato', icon: ICON.equipo, color: '#1b93b0', run: function(){ go('equipo'); } },
     { label: 'Esquemas de conexión', sub: 'Canales, encendido y apagado', icon: ICON.esquemas, color: '#5a5f78', run: function(){ go('esquemas'); } },
+    { label: 'Acuerdos', sub: 'Reglamento, multas y cuotas', icon: ICON.acuerdos, color: '#6f63d6', run: function(){ go('acuerdos'); } },
     { label: 'Calendario', sub: 'Eventos, misas y ensayos', icon: ICON.calendario, color: '#d9980f', run: function(){ go('calendario'); } },
     { label: 'Glosario', sub: 'Qué significa cada palabra de sonido', icon: ICON.glosario, color: '#2f9e7e', run: function(){ go('glosario'); } }
   ]);
@@ -1087,6 +1099,7 @@ function renderHome(){
     { tab: 'deseos', cls: 't-coral', title: 'Lista de deseos', sub: S.loaded.des ? pend.length + ' por comprar' : 'Lo que queremos comprar' },
     { tab: 'equipo', cls: 't-cyan', title: 'Equipo y tutoriales', sub: S.loaded.tut ? S.tut.length + (S.tut.length === 1 ? ' tutorial' : ' tutoriales') : 'Cómo usar cada aparato' },
     { tab: 'esquemas', cls: 't-slate', title: 'Esquemas', sub: S.loaded.esq ? S.esq.length + (S.esq.length === 1 ? ' esquema' : ' esquemas') : 'Conexión y encendido' },
+    { tab: 'acuerdos', cls: 't-lilac', title: 'Acuerdos', sub: 'Reglamento, multas y cuotas' },
     { tab: 'calendario', cls: 't-sun', title: 'Calendario', sub: proxEv ? 'Sigue: ' + proxEv.ev.evento.slice(0, 22) : 'Eventos y ensayos' },
     { tab: 'glosario', cls: 't-mint', title: 'Glosario', sub: GLOS.length + ' palabras' }
   ];
@@ -1405,6 +1418,37 @@ function nextEvent(){
   }
   return best;
 }
+/* ---------- acuerdos y reglamento ---------- */
+function acuSorted(){ return (S.acu || []).slice().sort(function(a, b){ return (a.orden || 99) - (b.orden || 99) || String(a.titulo || '').localeCompare(String(b.titulo || ''), 'es'); }); }
+function renderAcu(){
+  var host = $('#acu-list'); if (!host) return;
+  host.replaceChildren();
+  if (!S.loaded.acu){ host.append(h('p', { class: 'muted', text: 'Cargando acuerdos…' })); return; }
+  var list = acuSorted();
+  if (!list.length){ host.append(h('p', { class: 'muted', text: 'Todavía no hay acuerdos registrados.' })); return; }
+  list.forEach(function(a){
+    var items = Array.isArray(a.items) ? a.items : [];
+    host.append(h('div', { class: 'acu' },
+      h('div', { class: 'gh' }, h('b', { text: a.titulo || 'Sin título' }), a.categoria ? h('span', { class: 'chip muted', text: a.categoria }) : null),
+      a.texto ? h('p', { text: a.texto }) : null,
+      items.length ? h('ul', null, items.map(function(t){ return h('li', { text: t }); })) : null,
+      a.nota ? h('p', { class: 'acu-nota', text: a.nota }) : null));
+  });
+}
+function pdfAcuerdos(){
+  var list = acuSorted();
+  if (!list.length){ reportError('Todavía no hay acuerdos para descargar.'); return; }
+  var P = pdfNew(); if (!P) return;
+  P.title('Acuerdos y reglamento', 'Ministerio Zamar  |  Generado el ' + fechaLarga());
+  list.forEach(function(a){
+    P.h2(a.titulo || 'Sin título');
+    if (a.texto) P.para(a.texto);
+    (a.items || []).forEach(function(t){ P.para('-  ' + t, { indent: 8, after: 2 }); });
+    if (a.nota) P.para(a.nota, { italic: true, size: 10, after: 6 });
+  });
+  return savePdf(P.finish(), 'Acuerdos-Zamar-' + todayStr() + '.pdf');
+}
+
 /* ---------- glosario ---------- */
 var CAT_GLOS = ['Lo básico', 'Cables y entradas', 'Mezcladora', 'Bocinas y monitoreo', 'Micrófonos'];
 var GLOS = [
@@ -1561,8 +1605,8 @@ function pdfCalendarioAnio(){
 }
 
 /* ---------- navegación y arranque ---------- */
-var RENDER = { eve: renderCal, inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
-function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderGlos(); renderCal(); renderHome(); updateDock(); }
+var RENDER = { acu: renderAcu, eve: renderCal, inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
+function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderGlos(); renderCal(); renderAcu(); renderHome(); updateDock(); }
 
 function route(){
   var t = (location.hash || '').slice(1);
@@ -1571,7 +1615,7 @@ function route(){
   document.querySelectorAll('.dk[data-tab]').forEach(function(b){
     if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  var mo = $('#more'); if (mo){ if (['deseos', 'equipo', 'esquemas', 'glosario'].indexOf(t) >= 0) mo.setAttribute('aria-current', 'page'); else mo.removeAttribute('aria-current'); }
+  var mo = $('#more'); if (mo){ if (['deseos', 'equipo', 'esquemas', 'glosario', 'calendario', 'acuerdos'].indexOf(t) >= 0) mo.setAttribute('aria-current', 'page'); else mo.removeAttribute('aria-current'); }
   var T = TITLES[t] || TITLES.inicio;
   $('#hero-title').textContent = T[0]; $('#hero-sub').textContent = T[1];
 }
@@ -1600,6 +1644,7 @@ function bind(){
   $('#m-next').addEventListener('click', function(){ S.month = shiftMonth(S.month, 1); renderFin(); });
   $('#inv-q').addEventListener('input', function(e){ S.q.inv = e.target.value; renderInv(); });
   $('#tut-q').addEventListener('input', function(e){ S.q.tut = e.target.value; renderTut(); });
+  $('#acu-pdf').addEventListener('click', function(){ pdfAcuerdos(); });
   $('#c-prev').addEventListener('click', function(){ S.cmonth = shiftMonth(S.cmonth, -1); renderCal(); });
   $('#c-next').addEventListener('click', function(){ S.cmonth = shiftMonth(S.cmonth, 1); renderCal(); });
   $('#c-hoy').addEventListener('click', function(){ S.cmonth = curMonth(); renderCal(); });
@@ -1607,7 +1652,7 @@ function bind(){
   $('#dlg').addEventListener('click', function(e){ if (e.target === e.currentTarget) e.currentTarget.close(); });
 }
 
-function allLoaded(){ return S.loaded.inv && S.loaded.fin && S.loaded.tut && S.loaded.esq && S.loaded.apo && S.loaded.des && S.loaded.eve; }
+function allLoaded(){ return S.loaded.inv && S.loaded.fin && S.loaded.tut && S.loaded.esq && S.loaded.apo && S.loaded.des && S.loaded.eve && S.loaded.acu; }
 
 async function unlock(pw){
   var r = await fetch('data.enc', { cache: 'no-cache' });
@@ -1623,7 +1668,7 @@ async function unlock(pw){
 }
 function load(d){
   S.canWrite = false; S.canFin = false;
-  ['eve', 'inv', 'fin', 'tut', 'esq', 'apo', 'des'].forEach(function(k){ S[k] = d[k] || []; S.loaded[k] = true; });
+  ['acu', 'eve', 'inv', 'fin', 'tut', 'esq', 'apo', 'des'].forEach(function(k){ S[k] = d[k] || []; S.loaded[k] = true; });
   document.body.classList.remove('locked');
   var lk = document.getElementById('lock'); if (lk) lk.remove();
   showBanner('Versión de consulta · actualizada el ' + d._stamp);
