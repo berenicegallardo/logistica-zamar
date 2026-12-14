@@ -1,4 +1,4 @@
-const V = "zamar-afb0c4df51";
+const V = "zamar-a6e0c611be";
 const FILES = ["./", "apple-touch-icon.png", "data.enc", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "img/apagado.jpg", "img/conexion.jpg", "img/encendido.jpg", "index.html", "jspdf.umd.min.js", "manifest.webmanifest", "poppins-400.woff2", "poppins-500.woff2", "poppins-600.woff2", "poppins-700.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
