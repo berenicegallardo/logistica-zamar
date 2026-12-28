@@ -1402,12 +1402,15 @@ function renderCal(){
   }
   if (!list.length){ host.append(h('p', { class: 'muted', text: 'No hay eventos este mes.' })); return; }
   host.append(h('h2', { text: 'Agenda del mes' }));
-  var shownMulti = {};
+  var shownMulti = {}, vistos = 0;
   list.forEach(function(x){
     var ev = x.ev;
+    if ((x.rec ? x.f : (ev.fin || x.f)) < hoy) return;
     if (ev.fin && ev.fecha){ if (shownMulti[ev.evento + ev.fecha]) return; shownMulti[ev.evento + ev.fecha] = 1; }
     host.append(evCard(x, false));
+    vistos++;
   });
+  if (!vistos) host.append(h('p', { class: 'muted', text: 'Ya no hay eventos próximos este mes.' }));
 }
 
 function nextEvent(){
