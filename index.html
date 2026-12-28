@@ -54,6 +54,9 @@ h1,h2,h3,p{margin:0}
 .hero .wrap{position:relative}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{width:50px;height:50px;border-radius:15px;display:block;flex:none;box-shadow:0 4px 12px rgba(30,20,90,.30)}
+.back{appearance:none;flex:none;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.18);color:var(--hero-ink);display:grid;place-items:center;padding:0;cursor:pointer}
+.back[hidden]{display:none}
+.back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .wordmark{font:700 1.05rem/1 var(--font-display);letter-spacing:.16em;text-transform:uppercase}
 .tagline{font-size:.78rem;opacity:.88;margin-top:5px}
 .hero h1{font:600 clamp(1.8rem,7.4vw,2.5rem)/1.12 var(--font-display);margin-top:22px;text-wrap:balance}
@@ -281,6 +284,7 @@ body.locked>.wrap,body.locked>header,body.locked>nav{visibility:hidden}
   <header class="hero">
     <div class="wrap">
       <div class="brand">
+        <button class="back" id="back" type="button" aria-label="Regresar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
         <img src="data:image/jpeg;base64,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" alt="Logo de Zamar Ministerio" width="50" height="50">
         <div><p class="wordmark">Zamar</p><p class="tagline">Ministerio de música católica</p></div>
       </div>
@@ -1611,9 +1615,12 @@ function pdfCalendarioAnio(){
 var RENDER = { acu: renderAcu, eve: renderCal, inv: renderInv, fin: renderFin, tut: renderTut, esq: renderEsq, apo: renderFin, des: renderDes };
 function renderAll(){ renderInv(); renderFin(); renderDes(); renderTut(); renderEsq(); renderGlos(); renderCal(); renderAcu(); renderHome(); updateDock(); }
 
+var NAV = [];
 function route(){
   var t = (location.hash || '').slice(1);
   if (TABS.indexOf(t) < 0) t = 'inicio';
+  if (NAV.length > 1 && NAV[NAV.length - 2] === t) NAV.pop(); else if (NAV[NAV.length - 1] !== t){ NAV.push(t); if (NAV.length > 30) NAV.shift(); }
+  var bk = $('#back'); if (bk) bk.hidden = (t === 'inicio');
   document.querySelectorAll('[data-view]').forEach(function(s){ s.hidden = s.dataset.view !== t; });
   document.querySelectorAll('.dk[data-tab]').forEach(function(b){
     if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1627,6 +1634,7 @@ function bind(){
   document.querySelectorAll('.dk[data-tab]').forEach(function(b){
     b.addEventListener('click', function(){ if (location.hash === '#' + b.dataset.tab) { window.scrollTo(0, 0); return; } go(b.dataset.tab); });
   });
+  $('#back').addEventListener('click', function(){ go(NAV.length > 1 ? NAV[NAV.length - 2] : 'inicio'); });
   $('#quick').addEventListener('click', quickAdd);
   $('#more').addEventListener('click', moreMenu);
   $('#sheet').addEventListener('click', function(e){ if (e.target === e.currentTarget) e.currentTarget.close(); });
